@@ -6,11 +6,13 @@ import {
   fetchVesselSuggestions,
   fetchClipsSearch,
   fetchAisSite,
+  fetchAisSites,
   normalizeNameForSearch,
   type VesselOption,
   type ClipsSearchParams,
   type ClipsSearchResponse,
   type AisSiteResponse,
+  type AisSiteInfo,
 } from '@/lib/api';
 
 /**
@@ -26,6 +28,19 @@ export function useVesselSearch(query: string) {
     enabled: normalized.length > 0,
     placeholderData: keepPreviousData,
     staleTime: 60_000,
+  });
+}
+
+/**
+ * Fetches the canonical hydrophone-node list (slug, name, coordinates, search
+ * radius) from the backend's `ais_service.SITES`. Single source of truth -- the
+ * map page renders whatever this returns instead of hard-coding sites.
+ */
+export function useAisSites() {
+  return useQuery<AisSiteInfo[]>({
+    queryKey: ['ais', 'sites'],
+    queryFn: ({ signal }) => fetchAisSites(signal),
+    staleTime: 60 * 60_000,
   });
 }
 

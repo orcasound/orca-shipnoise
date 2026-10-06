@@ -130,6 +130,28 @@ export async function fetchAisSite(slug: string, signal?: AbortSignal): Promise<
   return response.json();
 }
 
+export type AisSiteInfo = {
+  slug: string;
+  name: string;
+  lat: number;
+  lon: number;
+  radius_nm: number;
+};
+
+/**
+ * The canonical hydrophone-node list. This is the backend's `ais_service.SITES`
+ * served verbatim, so the frontend never hard-codes coordinates.
+ */
+export async function fetchAisSites(signal?: AbortSignal): Promise<AisSiteInfo[]> {
+  const url = buildBackendUrl('/ais/sites', new URLSearchParams());
+  if (!url) throw new Error('NEXT_PUBLIC_CLIPS_API_BASE_URL is not configured');
+
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error(`AIS sites request failed with ${response.status}`);
+
+  return response.json();
+}
+
 export async function fetchClipsSearch(
   params: ClipsSearchParams,
   signal?: AbortSignal,
