@@ -54,3 +54,6 @@ amplifytools.xcconfig
 .secret-*
 amplify/team-provider-info.json
 sites_backup.tar.gz
+
+# TypeScript incremental build cache
+frontend/tsconfig.tsbuildinfo
