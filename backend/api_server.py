@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import List, Optional, Union
 import os
 import json
 import re
@@ -24,10 +24,12 @@ class ClipResult(BaseModel):
     id: int
     site: str
     date: str
-    mmsi: Optional[str]
+    # Stored as INTEGER in the records table (e.g. 369970253).
+    mmsi: Optional[Union[int, str]]
     shipname: Optional[str]
     t_cpa: Optional[str]
-    confidence: Optional[float]
+    # Stored as a label: "high" / "medium" / "low".
+    confidence: Optional[str]
     s3_bucket: Optional[str]
     segment_details: Optional[str]
     hls_url: Optional[str]
