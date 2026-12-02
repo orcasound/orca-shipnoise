@@ -17,7 +17,7 @@ from ais_service import SITES, ais_poller
 
 # scripts/ is on PYTHONPATH in the container; add it for local runs too.
 sys.path.append(str(Path(__file__).resolve().parents[1] / "scripts"))
-from monitoring.data_health import build_report  # noqa: E402
+from monitoring.data_health import build_history, build_report  # noqa: E402
 
 
 class ClipResult(BaseModel):
@@ -102,6 +102,17 @@ def data_health():
     Always 200 so the watchdog can read the details; the verdict is in "status".
     """
     return build_report(
+        sites=DEFAULT_SITES,
+        sites_dir=Path(SITES_DIR),
+        db_path=DB_PATH,
+        process_hour_utc=PROCESS_HOUR_UTC,
+    )
+
+
+@app.get("/health/history")
+def data_history():
+    """Per-site AIS messages per hour (48 h) and ship passages per day (7 days)."""
+    return build_history(
         sites=DEFAULT_SITES,
         sites_dir=Path(SITES_DIR),
         db_path=DB_PATH,

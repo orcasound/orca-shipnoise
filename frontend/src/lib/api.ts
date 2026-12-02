@@ -203,3 +203,30 @@ export async function fetchDataHealth(signal?: AbortSignal): Promise<DataHealthR
 
   return response.json();
 }
+
+export interface HourlyMessages {
+  hour_utc: string;
+  messages: number | null;
+  partial: boolean;
+}
+
+export interface DailyPassages {
+  date: string;
+  passages: number;
+}
+
+export interface DataHistoryResponse {
+  generated_at_utc: string;
+  expected_processed_date: string;
+  sites: Record<string, { hourly_messages: HourlyMessages[]; daily_passages: DailyPassages[] }>;
+}
+
+export async function fetchDataHistory(signal?: AbortSignal): Promise<DataHistoryResponse> {
+  const url = buildBackendUrl('/health/history', new URLSearchParams());
+  if (!url) throw new Error('NEXT_PUBLIC_CLIPS_API_BASE_URL is not configured');
+
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error(`History request failed with ${response.status}`);
+
+  return response.json();
+}

@@ -7,6 +7,8 @@ import {
   fetchClipsSearch,
   fetchAisSite,
   fetchDataHealth,
+  fetchDataHistory,
+  type DataHistoryResponse,
   normalizeNameForSearch,
   type VesselOption,
   type ClipsSearchParams,
@@ -74,6 +76,16 @@ export function useDataHealth() {
     queryFn: ({ signal }) => fetchDataHealth(signal),
     refetchInterval: 60_000,
     staleTime: 30_000,
+    retry: 1,
+  });
+}
+
+export function useDataHistory() {
+  return useQuery<DataHistoryResponse>({
+    queryKey: ['health', 'history'],
+    queryFn: ({ signal }) => fetchDataHistory(signal),
+    refetchInterval: 5 * 60_000,
+    staleTime: 60_000,
     retry: 1,
   });
 }
