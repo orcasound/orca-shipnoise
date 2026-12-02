@@ -151,3 +151,20 @@ def test_cache_drops_deleted_and_rewritten_files(tmp_path):
     paths = [path for path, _ in dh._count_cache]
     assert str(oldest) not in paths
     assert len(paths) == len(set(paths))  # no stale (path, old mtime) entry left behind
+
+
+def test_history_hourly_and_daily(tmp_path):
+    healthy_site(tmp_path, "bush_point")  # files 00:00..07:00 on 12-02
+    write_raw(tmp_path, "bush_point", "20261202T063000", 7, NOW.timestamp())  # restart mid-hour
+    db = make_db(tmp_path / "db.sqlite", [("20261201", "bush_point", "t")] * 3 + [("20261129", "sunset_bay", "t")])
+    h = dh.build_history(SITES, tmp_path, db, now=NOW)
+    hours = {x["hour_utc"]: x for x in h["sites"]["bush_point"]["hourly_messages"]}
+    assert len(hours) == 48
+    assert hours["2026-12-02T05:00+00:00"]["messages"] == 100
+    assert hours["2026-12-02T06:00+00:00"]["messages"] == 107  # both files in that hour summed
+    assert hours["2026-12-02T09:00+00:00"]["messages"] is None  # no file = gap
+    assert hours["2026-12-02T15:00+00:00"]["partial"] is True
+    bp = h["sites"]["bush_point"]["daily_passages"]
+    assert len(bp) == 7 and bp[-1] == {"date": "20261201", "passages": 3}
+    assert h["sites"]["sunset_bay"]["daily_passages"][-3]["passages"] == 1
+    assert h["sites"]["sunset_bay"]["hourly_messages"][0]["messages"] is None

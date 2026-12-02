@@ -257,3 +257,92 @@ def build_report(
         "sites": site_reports,
         "system": system,
     }
+
+
+# ---------------------------------------------------------------------------
+# History for the status page
+# ---------------------------------------------------------------------------
+HISTORY_HOURS = 48
+HISTORY_DAYS = 7
+
+
+def _file_start(f: Path) -> datetime | None:
+    """ais_raw_20261202T083000Z.jsonl -> 2026-12-02 08:30 UTC."""
+    try:
+        return datetime.strptime(f.name[8:23], "%Y%m%dT%H%M%S").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def hourly_messages(files: list[Path], now: datetime, hours: int = HISTORY_HOURS) -> list[dict]:
+    """AIS messages per UTC hour for the last `hours` hours, oldest first.
+
+    A file is attributed to the hour it started in. Hours with no file are
+    messages=None (collector not running). The current hour is marked partial.
+    """
+    end = now.replace(minute=0, second=0, microsecond=0)
+    start = end - timedelta(hours=hours - 1)
+    buckets: dict[datetime, int] = {}
+    for f in files:
+        t = _file_start(f)
+        if t is None or t < start - timedelta(hours=1):
+            continue
+        h = t.replace(minute=0, second=0, microsecond=0)
+        if h < start:
+            continue
+        buckets[h] = buckets.get(h, 0) + count_messages(f)
+    out = []
+    for i in range(hours):
+        h = start + timedelta(hours=i)
+        out.append({
+            "hour_utc": h.isoformat(timespec="minutes"),
+            "messages": buckets.get(h),
+            "partial": h == end,
+        })
+    return out
+
+
+def daily_passages(db_path: str, sites: list[str], last_date: str, days: int = HISTORY_DAYS) -> dict:
+    """{site: [{date, passages}, ...]} for the `days` dates ending at last_date."""
+    last = datetime.strptime(last_date, "%Y%m%d")
+    dates = [(last - timedelta(days=days - 1 - i)).strftime("%Y%m%d") for i in range(days)]
+    counts: dict[tuple[str, str], int] = {}
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        try:
+            rows = conn.execute(
+                "SELECT site, date, COUNT(*) FROM records WHERE date BETWEEN ? AND ? GROUP BY site, date",
+                (dates[0], dates[-1]),
+            ).fetchall()
+        finally:
+            conn.close()
+        counts = {(s, d): n for s, d, n in rows}
+    except sqlite3.Error:
+        return {}
+    return {s: [{"date": d, "passages": counts.get((s, d), 0)} for d in dates] for s in sites}
+
+
+def build_history(
+    sites: list[str],
+    sites_dir: Path,
+    db_path: str,
+    process_hour_utc: int = 10,
+    now: datetime | None = None,
+) -> dict:
+    now = now or datetime.now(timezone.utc)
+    sites_dir = Path(sites_dir)
+    expected_date = expected_processed_date(now, process_hour_utc)
+    daily = daily_passages(db_path, sites, expected_date)
+    out = {
+        site: {
+            "hourly_messages": hourly_messages(_raw_files(sites_dir, site), now),
+            "daily_passages": daily.get(site, []),
+        }
+        for site in sites
+    }
+    _prune_cache()
+    return {
+        "generated_at_utc": now.isoformat(timespec="seconds"),
+        "expected_processed_date": expected_date,
+        "sites": out,
+    }
