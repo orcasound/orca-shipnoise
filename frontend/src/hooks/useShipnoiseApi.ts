@@ -6,11 +6,13 @@ import {
   fetchVesselSuggestions,
   fetchClipsSearch,
   fetchAisSite,
+  fetchDataHealth,
   normalizeNameForSearch,
   type VesselOption,
   type ClipsSearchParams,
   type ClipsSearchResponse,
   type AisSiteResponse,
+  type DataHealthResponse,
 } from '@/lib/api';
 
 /**
@@ -57,6 +59,20 @@ export function useClipsSearch(params: ClipsSearchParams | null) {
       return fetchClipsSearch(params, signal);
     },
     enabled: !!params,
+    staleTime: 30_000,
+    retry: 1,
+  });
+}
+
+/**
+ * Pipeline data health for the /status page. Refreshes every minute; the
+ * backend reads raw files and the DB, so don't poll faster than that.
+ */
+export function useDataHealth() {
+  return useQuery<DataHealthResponse>({
+    queryKey: ['health', 'data'],
+    queryFn: ({ signal }) => fetchDataHealth(signal),
+    refetchInterval: 60_000,
     staleTime: 30_000,
     retry: 1,
   });
