@@ -28,6 +28,7 @@ import subprocess
 import shutil
 import time
 import signal
+import threading
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
@@ -50,6 +51,15 @@ _processed_dates = set()
 
 # Graceful shutdown
 _shutdown = False
+
+# Daily processing runs in this background thread so AIS collection never pauses
+# for it (AISstream is live-only; anything sent while we're disconnected is lost).
+_processing_thread = None
+
+# A collection chunk that ends sooner than this is treated as a failure, and we back
+# off before reconnecting instead of hammering the stream.
+MIN_HEALTHY_CHUNK_SECS = 300
+FAILURE_BACKOFF_SECS = 30
 
 
 def handle_signal(signum, frame):
@@ -273,6 +283,41 @@ def should_process_now():
     return None
 
 
+def run_daily_processing(target_date):
+    """Timestamps -> full pipeline -> cleanup for one date. Runs in a background thread."""
+    print(f"\n[orchestrator] >>> DAILY PROCESSING STARTED for {target_date} (background) <<<")
+    t0 = time.time()
+    try:
+        get_timestamps(target_date)
+        if not _shutdown:
+            process_pipeline(target_date)
+        if not _shutdown:
+            cleanup_old_data()
+    except Exception as e:
+        print(f"[orchestrator] ERROR: daily processing for {target_date} failed: {e}")
+    print(f"[orchestrator] >>> DAILY PROCESSING FINISHED for {target_date} "
+          f"in {time.time()-t0:.0f}s <<<")
+
+
+def start_daily_processing_if_due():
+    """Start yesterday's processing in the background if it's due and not already running.
+    Returns the started thread, or None."""
+    global _processing_thread
+    if _processing_thread and _processing_thread.is_alive():
+        return None
+    target_date = should_process_now()
+    if not target_date:
+        return None
+    # Mark before starting so the next cycle can't trigger the same date twice.
+    _processed_dates.add(target_date)
+    _processing_thread = threading.Thread(
+        target=run_daily_processing, args=(target_date,),
+        name=f"processing-{target_date}", daemon=True,
+    )
+    _processing_thread.start()
+    return _processing_thread
+
+
 def main():
     print("[orchestrator] Shipnoise AIS Pipeline starting")
     print(f"[orchestrator] PROJECT_ROOT: {PROJECT_ROOT}")
@@ -303,34 +348,21 @@ def main():
             break
 
         # --- Check: Is it time for daily processing? ---
-        target_date = should_process_now()
-        if target_date:
-            print(f"\n[orchestrator] >>> DAILY PROCESSING TRIGGERED for {target_date} <<<")
-
-            # Get audio timestamps from S3
-            get_timestamps(target_date)
-
-            if not _shutdown:
-                # Run full processing pipeline
-                process_pipeline(target_date)
-                _processed_dates.add(target_date)
-                print(f"[orchestrator] Marked {target_date} as processed")
-
-            if not _shutdown:
-                # Clean up old data (keep today's)
-                cleanup_old_data()
-        else:
-            yesterday = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y%m%d")
-            print(f"[orchestrator] Not yet time for processing (triggers at {PROCESS_HOUR_UTC:02d}:00 UTC, yesterday={yesterday})")
+        start_daily_processing_if_due()
 
         cycle_end = datetime.now(timezone.utc)
         elapsed = (cycle_end - cycle_start).total_seconds()
         print(f"\n[orchestrator] Cycle {cycle} completed in {elapsed:.0f}s")
 
-        if not _shutdown:
-            print("[orchestrator] Sleeping 30s before next collection...")
-            time.sleep(30)
+        # Reconnect immediately after a normal chunk; only back off after a failure.
+        if not _shutdown and elapsed < MIN_HEALTHY_CHUNK_SECS:
+            print(f"[orchestrator] Collection ended after {elapsed:.0f}s; "
+                  f"backing off {FAILURE_BACKOFF_SECS}s before reconnecting...")
+            time.sleep(FAILURE_BACKOFF_SECS)
 
+    if _processing_thread and _processing_thread.is_alive():
+        print("[orchestrator] Waiting for daily processing to stop...")
+        _processing_thread.join(timeout=60)
     print("[orchestrator] Shutdown complete")
 
 
