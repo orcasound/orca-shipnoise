@@ -10,8 +10,14 @@ import os
 import json
 import re
 import sqlite3
+import sys
+from pathlib import Path
 
 from ais_service import SITES, ais_poller
+
+# scripts/ is on PYTHONPATH in the container; add it for local runs too.
+sys.path.append(str(Path(__file__).resolve().parents[1] / "scripts"))
+from monitoring.data_health import build_report  # noqa: E402
 
 
 class ClipResult(BaseModel):
@@ -79,6 +85,26 @@ ORCASOUND_BASE_URL = "https://audio-orcasound-net.s3.amazonaws.com"
 SEG_DUR = 10  # seconds per .ts segment
 
 DEFAULT_SITES = ["bush_point", "orcasound_lab", "port_townsend", "sunset_bay"]
+
+SITES_DIR = os.getenv("SITES_DIR", "/app/Sites")
+PROCESS_HOUR_UTC = int(os.getenv("PROCESS_HOUR_UTC", "10"))
+
+
+# ============================================================
+#  ENDPOINT: Data health (read by the hourly watchdog workflow)
+# ============================================================
+@app.get("/health/data")
+def data_health():
+    """Per-site status of AIS collection, message volume and daily processing.
+
+    Always 200 so the watchdog can read the details; the verdict is in "status".
+    """
+    return build_report(
+        sites=DEFAULT_SITES,
+        sites_dir=Path(SITES_DIR),
+        db_path=DB_PATH,
+        process_hour_utc=PROCESS_HOUR_UTC,
+    )
 
 # --- Helper Function ---
 def parse_hls_info(s3_bucket, segment_details):

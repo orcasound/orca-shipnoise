@@ -1,0 +1,33 @@
+name: Data watchdog
+
+# Hourly check that AIS data is still flowing end to end. A "fail" status fails this
+# workflow, and GitHub emails whoever last changed the schedule below.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watchdog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check data health
+        run: python scripts/monitoring/watchdog.py --json-out watchdog-report.json
+
+      - name: Keep report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: watchdog-report-${{ github.run_id }}
+          path: watchdog-report.json
+          retention-days: 30
