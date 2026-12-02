@@ -150,3 +150,56 @@ export async function fetchClipsSearch(
 
   return response.json();
 }
+
+// --- Data health (GET /health/data) ---
+
+export type HealthStatus = 'ok' | 'warn' | 'fail';
+
+export type HealthCheck = {
+  status: HealthStatus;
+  reason?: string;
+  // collection
+  newest_file?: string;
+  last_write_utc?: string;
+  age_minutes?: number;
+  // volume
+  last_complete_file?: string;
+  last_complete_messages?: number;
+  baseline_median_messages?: number;
+  baseline_files?: number;
+  ratio_to_median?: number | null;
+  complete_files?: number;
+  // processing
+  expected_date?: string;
+  records_on_expected_date?: number;
+  latest_date?: string | null;
+  latest_t_cpa?: string | null;
+  // system
+  total_records?: number;
+  free_pct?: number;
+  free_gb?: number;
+  total_gb?: number;
+};
+
+export type SiteHealth = {
+  status: HealthStatus;
+  checks: Record<'collection' | 'volume' | 'processing', HealthCheck>;
+};
+
+export type DataHealthResponse = {
+  status: HealthStatus;
+  generated_at_utc: string;
+  expected_processed_date: string;
+  sites: Record<string, SiteHealth>;
+  system: Record<string, HealthCheck>;
+};
+
+export async function fetchDataHealth(signal?: AbortSignal): Promise<DataHealthResponse> {
+  const url = buildBackendUrl('/health/data', new URLSearchParams());
+  if (!url) throw new Error('NEXT_PUBLIC_CLIPS_API_BASE_URL is not configured');
+
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error(`Health request failed with ${response.status}`);
+
+  return response.json();
+}
