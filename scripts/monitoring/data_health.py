@@ -62,6 +62,19 @@ def count_messages(path: Path) -> int:
     return n
 
 
+def _prune_cache() -> None:
+    """Drop entries for files that were deleted (KEEP_DAYS cleanup) or have since been
+    appended to, so the cache stays the size of what is on disk."""
+    for key in list(_count_cache):
+        path, mtime = key
+        try:
+            if Path(path).stat().st_mtime == mtime:
+                continue
+        except OSError:
+            pass
+        del _count_cache[key]
+
+
 def _raw_files(sites_dir: Path, site: str) -> list[Path]:
     """Raw AIS files for a site, oldest first (file names embed a UTC timestamp)."""
     site_dir = sites_dir / f"{site}_data"
@@ -218,6 +231,7 @@ def build_report(
             "status": worst(c["status"] for c in checks.values()),
             "checks": checks,
         }
+    _prune_cache()
 
     # Every site empty for the expected date means processing itself broke.
     if records_by_site and all(

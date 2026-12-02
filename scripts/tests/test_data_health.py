@@ -132,3 +132,22 @@ def test_low_disk(monkeypatch, tmp_path):
     assert dh.check_disk(tmp_path)["status"] == "fail"
     usage.free = 8
     assert dh.check_disk(tmp_path)["status"] == "warn"
+
+
+def test_cache_drops_deleted_and_rewritten_files(tmp_path):
+    for s in SITES:
+        healthy_site(tmp_path, s)
+    db = make_db(tmp_path / "db.sqlite", [("20261201", s, "t") for s in SITES])
+    dh.build_report(SITES, tmp_path, db, now=NOW)
+    cached = {path for path, _ in dh._count_cache}
+    assert len(cached) == 2 * 7  # complete files of both sites
+
+    oldest = tmp_path / "bush_point_data" / "20261202" / "ais_raw_20261202T000000Z.jsonl"
+    oldest.unlink()  # KEEP_DAYS cleanup
+    appended = tmp_path / "sunset_bay_data" / "20261202" / "ais_raw_20261202T000000Z.jsonl"
+    os.utime(appended, (NOW.timestamp(), NOW.timestamp()))  # file changed after counting
+
+    dh.build_report(SITES, tmp_path, db, now=NOW)
+    paths = [path for path, _ in dh._count_cache]
+    assert str(oldest) not in paths
+    assert len(paths) == len(set(paths))  # no stale (path, old mtime) entry left behind
