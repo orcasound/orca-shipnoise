@@ -16,7 +16,7 @@ Why 10:00 UTC?
   - AIS data for the UTC day is also fully collected by then
 
 Environment variables:
-  AISSTREAM_API_KEY  — single API key for all sites (one WebSocket, all bboxes)
+  AISSTREAM_API_KEY  — Open Waters AIS token for all sites (one WebSocket, all bboxes)
   DATABASE_URL       — required for writing detections to Neon
   AIS_DURATION_SECS  — collection window per chunk (default: 3600)
   PROCESS_HOUR_UTC   — hour (0-23) to trigger daily processing (default: 10)
@@ -53,7 +53,7 @@ _processed_dates = set()
 _shutdown = False
 
 # Daily processing runs in this background thread so AIS collection never pauses
-# for it (AISstream is live-only; anything sent while we're disconnected is lost).
+# for it (the AIS stream is live-only; anything sent while we're disconnected is lost).
 _processing_thread = None
 
 # A collection chunk that ends sooner than this is treated as a failure, and we back

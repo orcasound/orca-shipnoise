@@ -99,6 +99,17 @@ def test_quiet_site_volume_not_flagged(tmp_path):
     assert r["sites"]["bush_point"]["checks"]["volume"]["status"] == "ok"
 
 
+@pytest.mark.parametrize("earlier", [100, 0])  # just stopped, and so long ago the median is 0
+def test_every_site_silent_fails(tmp_path, earlier):
+    for s in SITES:
+        healthy_site(tmp_path, s, msgs_per_file=earlier, last_complete=0)
+        write_raw(tmp_path, s, "20261202T050000", 0, NOW.timestamp() - 3 * 3600)
+    db = make_db(tmp_path / "db.sqlite", [("20261201", s, "t") for s in SITES])
+    r = dh.build_report(SITES, tmp_path, db, now=NOW)
+    assert all(r["sites"][s]["checks"]["volume"]["status"] == "fail" for s in SITES)
+    assert r["status"] == "fail"
+
+
 def test_one_site_without_records_warns(tmp_path):
     for s in SITES:
         healthy_site(tmp_path, s)

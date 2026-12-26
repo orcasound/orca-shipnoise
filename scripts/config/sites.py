@@ -8,7 +8,9 @@ S3_BUCKET            = "audio-orcasound-net"
 KEEP_DAYS            = 5   # days of raw data to retain on disk
 STALE_THRESHOLD_DAYS = 7   # days before a hydrophone is considered stale
 ORCASITE_GRAPHQL = "https://live.orcasound.net/graphql"
-AISSTREAM_WS     = "wss://stream.aisstream.io/v0/stream"
+# Open Waters AIS serves the AISstream wire protocol, so the collector and raw files are
+# unchanged. AISstream itself shuts down on 2026-12-31.
+AIS_STREAM_WS    = "wss://ais.openwaters.io/v0/stream"
 
 # AIS transit detection thresholds
 RADIUS_M               = 30000  # search radius around each hydrophone
@@ -27,7 +29,7 @@ SMALL_SHIP_MAX_M     = 50     # length threshold for "small" classification
 
 SITES = [
     {
-        "slug":                   "bush-point",           # kebab-case (aisstream, collect)
+        "slug":                   "bush-point",           # kebab-case (collect)
         "key":                    "bush_point",            # underscore (processing, dirs)
         "s3_prefix":              "rpi_bush_point",        # S3 bucket prefix
         "hls_prefix":             "rpi_bush_point/hls/",   # S3 HLS prefix
@@ -67,7 +69,7 @@ SITES = [
 ]
 
 # Derived lookups — built once from SITES above
-COLLECT_SLUGS        = [s["slug"]      for s in SITES]   # kebab, for aisstream/collect
+COLLECT_SLUGS        = [s["slug"]      for s in SITES]   # kebab, for collect
 PROCESS_KEYS         = [s["key"]       for s in SITES]   # underscore, for processing
 KEY_TO_S3            = {s["key"]: s["s3_prefix"]    for s in SITES}
 KEY_TO_HLS           = {s["key"]: s["hls_prefix"]   for s in SITES}

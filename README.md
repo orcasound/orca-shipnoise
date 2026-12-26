@@ -5,7 +5,7 @@ A web application for visualizing and listening to underwater ship noise recorde
 ## Architecture
 
 ```
-AISStream API (AIS ship data) ─┐
+Open Waters AIS (ship data)   ─┐
                                ├→  AIS data collection scripts  →  SQLite (fly.io)
 AWS S3 (Orcasound HLS audio) ──┘
                                                                   ↓
@@ -19,6 +19,10 @@ AWS S3 (Orcasound HLS audio) ──┘
 - **Database** — SQLite, replicated via Litestream to Tigris (S3-compatible)
 - **Deployment** — Frontend on Vercel, backend on fly.io (`fly.toml`)
 - **Data collection** — Python scripts in `scripts/` that pull AIS ship data and match it against Orcasound hydrophone recordings
+
+## AIS data
+
+Ship positions come from [Open Waters AIS](https://openwaters.io/ais/), including data from [AISHub](https://www.aishub.net) contributors. The collector needs an Open Waters token in `AISSTREAM_API_KEY`.
 
 ## Running locally
 
