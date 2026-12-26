@@ -3,7 +3,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from dotenv import load_dotenv
 import sys
-from config.sites import ORCASITE_GRAPHQL, AISSTREAM_WS
+from config.sites import ORCASITE_GRAPHQL, AIS_STREAM_WS
 
 load_dotenv()
 
@@ -11,6 +11,7 @@ load_dotenv()
 MAX_RETRIES = 5
 
 # ============ ENV ============
+# Holds an Open Waters AIS token; the name predates the move off AISstream.
 API_KEY = os.getenv("AISSTREAM_API_KEY")
 if not API_KEY:
     raise SystemExit("Please set AISSTREAM_API_KEY environment variable.")
@@ -159,7 +160,7 @@ async def collect_once(sites_info: dict, duration_secs: int, radius_km: float):
         "FilterMessageTypes": ["PositionReport", "ShipStaticData"],
     }
 
-    print(f"Connecting... {AISSTREAM_WS}  sites={list(sites_info.keys())}")
+    print(f"Connecting... {AIS_STREAM_WS}  sites={list(sites_info.keys())}")
 
     # Open all output files and write metadata headers
     file_handles = {}
@@ -176,7 +177,7 @@ async def collect_once(sites_info: dict, duration_secs: int, radius_km: float):
 
     try:
         async with websockets.connect(
-            AISSTREAM_WS,
+            AIS_STREAM_WS,
             open_timeout=60,
             ping_timeout=120,
             close_timeout=10,
@@ -199,7 +200,14 @@ async def collect_once(sites_info: dict, duration_secs: int, radius_km: float):
                     msg_lat = meta.get("latitude") or meta.get("Latitude")
                     msg_lon = meta.get("longitude") or meta.get("Longitude")
                 except (json.JSONDecodeError, AttributeError):
+                    parsed = None
                     msg_lat = msg_lon = None
+
+                # e.g. {"error": "Api Key Is Not Valid"}
+                if isinstance(parsed, dict):
+                    error = parsed.get("error") or parsed.get("Error")
+                    if error:
+                        raise RuntimeError(f"AIS stream refused the subscription: {error}")
 
                 if msg_lat is not None and msg_lon is not None:
                     for site, info in site_data.items():

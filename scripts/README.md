@@ -4,7 +4,7 @@ This directory contains all automated processing logic for the Shipnoise AIS-to-
 It is divided into **three logical stages**, with site-specific behavior fully parameterized and driven by external configuration.
 
 Scripts/
-├── collect/        # Live AIS data collection from AISstream
+├── collect/        # Live AIS data collection from Open Waters AIS
 ├── preprocess/     # Timeline utilities for aligning AIS and audio
 └── process/        # Build transits, match AIS to audio, extract loudest segments
 
@@ -15,7 +15,7 @@ It does **not** handle frontend playback, orchestration, or long-term audio host
 
 ## 1️⃣ collect/ — AIS Live Data Collection
 
-These scripts connect to AISstream and record AIS messages for a **single hydrophone site per run**.
+These scripts connect to Open Waters AIS and record AIS messages for a **single hydrophone site per run**.
 
 ### Files
 - ais_collect.py
@@ -27,7 +27,7 @@ Example:
 python ais_collect.py --site bush-point
 
 The script:
-- Opens a websocket connection to AISstream
+- Opens a websocket connection to Open Waters AIS
 - Fetches site configuration (latitude / longitude) from Orcasite’s GraphQL API
 - Derives a geographic bounding box using a fixed collection radius
 - Filters AIS messages within the site’s region
@@ -151,7 +151,7 @@ For each _windowed_merged.csv file:
 
 ## 🧭 Pipeline Overview
 ```
-AISstream
+Open Waters AIS
   ↓
 collect/   (fixed-duration runs, one site per process)
   ↓

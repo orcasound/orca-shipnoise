@@ -30,6 +30,7 @@ COLLECTION_FAIL_MIN = 180
 VOLUME_WARN_RATIO = 0.25
 VOLUME_MIN_BASELINE = 20       # skip the ratio check for sites that are naturally quiet
 VOLUME_BASELINE_FILES = 48     # ~2 days of hourly files
+VOLUME_SILENT_FILES = 2        # every site at zero for this many complete files = stream is down
 # Daily processing runs at PROCESS_HOUR_UTC; give it this long before expecting records.
 PROCESSING_GRACE_HOURS = 2
 DISK_WARN_FREE_PCT = 10.0
@@ -131,6 +132,7 @@ def check_volume(files: list[Path]) -> dict:
         "status": status,
         "last_complete_file": f"{complete[-1].parent.name}/{complete[-1].name}",
         "last_complete_messages": last,
+        "silent": not any(counts[-VOLUME_SILENT_FILES:]),
         "baseline_median_messages": median,
         "baseline_files": len(baseline),
         "ratio_to_median": round(ratio, 2) if ratio is not None else None,
@@ -232,6 +234,15 @@ def build_report(
             "checks": checks,
         }
     _prune_cache()
+
+    # One quiet site can be real; every site at zero means the AIS stream stopped delivering. The
+    # ratio check cannot say so: it only warns, and passes again once the median falls to zero.
+    volumes = [r["checks"]["volume"] for r in site_reports.values()]
+    if volumes and all(v.get("silent") for v in volumes):
+        for r in site_reports.values():
+            r["checks"]["volume"]["status"] = FAIL
+            r["checks"]["volume"]["reason"] = "no site is receiving AIS messages"
+            r["status"] = FAIL
 
     # Every site empty for the expected date means processing itself broke.
     if records_by_site and all(

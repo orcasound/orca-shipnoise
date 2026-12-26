@@ -151,6 +151,8 @@ def process_file(infile, outfile, static_cache, hydro_lat, hydro_lon, site_name)
         return
 
     transits = []
+    # The stream merges several sources with different delays, so messages can arrive out of order.
+    df = df.sort_values("time", kind="stable")
     for mmsi, g in df.groupby("mmsi"):
         inside = g[g["dist_m"] <= RADIUS_M]
         if inside.empty:
